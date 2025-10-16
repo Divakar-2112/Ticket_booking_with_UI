@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Train Reservation System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="theme-toggle">
+        <button class="theme-default-btn" onclick="setTheme('')">Default</button>
+        <button class="theme-blue-btn" onclick="setTheme('theme-blue')">Blue</button>
+        <button class="theme-red-btn" onclick="setTheme('theme-red')">Red</button>
+    </div>
+    
+        <header>
+    <h1><i class="fas fa-train"></i> Railway Station Info Panel</h1>
+    <div class="live-clock" id="clock">00:00:00</div>
+  </header>
+
+  <section class="train-ticker">
+    <span>Next Train to Chennai departs at 10:30 AM | Platform 2 | Express Service</span>
+  </section>
+
+  <section class="countdown">
+    <h2>Train Countdown</h2>
+    <p id="countdown-timer">Loading...</p>
+  </section>
+
+  <section class="platform-cards">
+    <div class="card">
+      <h3>Platform 1</h3>
+      <p>Train to Mumbai - 11:00 AM</p>
+    </div>
+    <div class="card">
+      <h3>Platform 2</h3>
+      <p>Train to Chennai - 10:30 AM</p>
+    </div>
+    <div class="card">
+      <h3>Platform 3</h3>
+      <p>Train to Delhi - 12:00 PM</p>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" style="display: none;">🔔 Announcement: Train to Chennai is arriving soon!</div>
+
+  <section class="accessibility">
+    <button onclick="toggleContrast()">Toggle High Contrast</button>
+    <button onclick="toggleFontSize()">Toggle Font Size</button>
+  </section>
+
+  <audio id="ding-sound" src="https://www.soundjay.com/buttons/sounds/button-16.mp3" preload="auto"></audio>
+
+    {% if message %}
+    <div id="toast" class="toast">{{ message }}</div>
+    {% endif %}
+
+    {% if mode == 'home' %}
+        <h2>Available Trains</h2>
+        <ul>
+            {% for train in trains %}
+            <li><i class="fas fa-subway"></i> {{ train.view_train() }}</li>
+            {% endfor %}
+        </ul>
+        <a href="{{ url_for('book') }}">Book Ticket</a> |
+        <a href="{{ url_for('cancel') }}">Cancel Ticket</a>
+
+    {% elif mode == 'book' %}
+        <h2>Book Tickets</h2>
+        <form method="post">
+            <label>Passenger Name:</label>
+            <input type="text" name="passenger_name" required><br>
+
+            <label>Select Train:</label>
+            <select name="train_number" required>
+                {% for train in trains %}
+                <option value="{{ train.train_number }}">{{ train.train_name }} ({{ train.train_number }})</option>
+                {% endfor %}
+            </select><br>
+
+            <label>Number of Tickets:</label>
+            <input type="number" name="num_tickets" min="1" required><br>
+            <button type="submit" onclick="return confirm('Confirm booking?')">Book</button>
+        </form>
+        <a href="{{ url_for('index') }}">Back</a>
+
+    {% elif mode == 'cancel' %}
+        <h2>Cancel Tickets</h2>
+        <form method="post">
+            <label>Passenger Name:</label>
+            <input type="text" name="passenger_name" required><br>
+
+            <label>Select Train:</label>
+            <select name="train_number" required>
+                {% for train in trains %}
+                <option value="{{ train.train_number }}">{{ train.train_name }} ({{ train.train_number }})</option>
+                {% endfor %}
+            </select><br>
+
+            <label>Number of Tickets to Cancel:</label>
+            <input type="number" name="num_tickets" min="1" required><br>
+            <button type="submit" onclick="return confirm('Confirm cancellation?')">Cancel</button>
+        </form>
+        <a href="{{ url_for('index') }}">Back</a>
+
+    {% elif mode == 'result' %}
+        <h2>Result</h2>
+        <p>{{ message }}</p>
+        <p><strong>Time:</strong> {{ time }}</p>
+        <a href="{{ url_for('index') }}">Home</a>
+
+    {% else %}
+        <p>Invalid page mode.</p>
+    {% endif %}
+
+    <div id="spinner" style="display:none;" class="spinner-overlay">
+        <div class="loader"></div>
+    </div>
+    
+
+<script>
+    function hideToast() {
+            const toast = document.getElementById("toast");
+            if (toast) {
+                setTimeout(() => {
+                    toast.style.display = "none";
+                }, 3000);
+            }
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.body.classList.toggle("dark-mode");
+            localStorage.setItem("darkMode", isDark);
+        }
+
+        window.onload = () => {
+            hideToast();
+            if (localStorage.getItem("darkMode") === "true") {
+                document.body.classList.add("dark-mode");
+            }
+        };
+
+    function showSpinner() {
+        document.getElementById('spinner').style.display = 'flex';
+    }
+
+    const forms = document.querySelectorAll("form");
+    forms.forEach(f => {
+        f.addEventListener("submit", showSpinner);
+    });
+    function setTheme(themeName) {
+        document.body.className = localStorage.getItem("darkMode") === "true" ? "dark-mode" : "";
+        if (themeName) {
+            document.body.classList.add(themeName);
+        }
+        localStorage.setItem("theme", themeName);
+    }
+
+    window.onload = () => {
+        hideToast();
+        if (localStorage.getItem("darkMode") === "true") {
+            document.body.classList.add("dark-mode");
+        }
+
+        const theme = localStorage.getItem("theme");
+        if (theme) {
+            document.body.classList.add(theme);
+        }
+    };
+
+    // Live Clock
+function updateClock() {
+  const now = new Date();
+  document.getElementById("clock").textContent = now.toLocaleTimeString();
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Countdown Timer to next train (e.g., 10:30 AM today)
+const nextTrainTime = new Date();
+nextTrainTime.setHours(10, 30, 0, 0);
+
+function updateCountdown() {
+  const now = new Date();
+  let diff = nextTrainTime - now;
+
+  if (diff <= 0) {
+    document.getElementById("countdown-timer").textContent = "Train Departed!";
+    return;
+  }
+
+  const mins = Math.floor(diff / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  document.getElementById("countdown-timer").textContent = `${mins}m ${secs}s`;
+
+  if (mins === 0 && secs === 30) {
+    showToast();
+  }
+}
+
+setInterval(updateCountdown, 1000);
+updateCountdown();
+
+// Show toast and play sound
+function showToast() {
+  const toast = document.getElementById("toast");
+  const sound = document.getElementById("ding-sound");
+  toast.style.display = "block";
+  sound.play();
+  setTimeout(() => {
+    toast.style.display = "none";
+  }, 5000);
+}
+
+// Accessibility toggles
+function toggleContrast() {
+  document.body.classList.toggle("high-contrast");
+}
+
+function toggleFontSize() {
+  document.body.classList.toggle("large-font");
+}
+
+</script>
+
+</body>
+</html>
